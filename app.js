@@ -6,7 +6,7 @@ const find = (a, id) => a.find(x => x.id === id), agentName = id => find(AGENTS,
 const badge = s => { const [t, c, i] = STATUS[s]; return `<span class="badge ${c}"><span aria-hidden="true">${i}</span>${t}</span>`; };
 const HEALTH = { ok: ['正常', 'green', '✓'], bad: ['異常', 'red', '✕'], off: ['停用', '', '–'], new: ['未測試', '', '○'] };
 const health = s => { const [t, c, i] = HEALTH[s.health]; return `<span class="badge ${c}"><span aria-hidden="true">${i}</span>${t}</span>`; };
-let role = 'admin', chartDays = 7, chartTable = false, chartW = 640, tab = 'basic', draft = null, pd = null, runFilter = '', timer = null;
+let role = 'admin', chartDays = 7, chartTable = false, chartW = 640, tab = 'basic', draft = null, pd = null, sd = null, runFilter = '', timer = null;
 const adm = h => role === 'admin' ? h : '';
 const head = (t, d = '', a = '') => `<div class="head"><div><h1>${esc(t)}</h1>${d ? `<p>${d}</p>` : ''}</div><div class="btns">${a}</div></div>`;
 const table = (heads, rows, empty = '沒有符合條件的資料。') => rows.length ? `<div class="scroll"><table class="cards"><thead><tr>${heads.map(h => `<th${h[1] ? ' class="num"' : ''}>${h[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td${heads[i][0] ? ` data-l="${heads[i][0]}"` : ''}${heads[i][1] ? ' class="num"' : ''}><div>${c}</div></td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="empty">${empty}</div>`;
@@ -72,7 +72,7 @@ const pages = {
   tools: () => head('工具管理', 'Agent 自主模式可使用的唯讀工具。此模式排在 MVP 之後，因此目前沒有 Agent 使用。') + `<div class="panel">${table([['工具'], ['用途']], TOOLS.map(t => [`<code>${t[0]}</code>`, t[1]]))}</div>`,
   usage: () => { const m = month(), mx = m.daily; return head('Token 與費用', '費用依示範單價估算，不是實際帳單。') + `<div class="stats"><div><span>本月費用</span><b>${usd(m.cost)}</b><span>預算 $10</span></div><div><span>預算使用</span><b>${Math.round(m.cost * 10)}%</b><span>達 80% 時通知</span></div><div><span>本月 Token</span><b>${n(m.tokens)}</b><span>12/1 至 12/22</span></div><div><span>費用未知的呼叫</span><b>0 次</b><span>單價未設定時列在這裡</span></div></div><div class="panel" id="chart">${chart()}</div><div class="panel"><h2>本月各 Agent 費用（美元）</h2>${[['每日 AI 綜合情報', m.daily], ['GitHub 熱門專案', m.weekly]].map(([a, c]) => `<div class="hbar"><span>${a}</span><div class="bar"><i style="width:${c / mx * 100}%"></i></div><span class="num">$${c.toFixed(2)}</span></div>`).join('')}</div>`; },
   providers: id => id ? providerPage(id) : providerList(),
-  notifications: () => head('通知設定', '第一階段只支援 Email。') + `<div class="panel"><div class="grid2"><label class="field"><span>SMTP 主機</span><input value="smtp.example.com"></label><label class="field"><span>連接埠</span><input value="587" inputmode="numeric"></label><label class="field"><span>帳號</span><input value="insight@example.com"></label><label class="field"><span>密碼</span><input type="password" placeholder="已設定，留空代表不變更"></label></div><label class="field"><span>寄件人名稱</span><input value="InsightAgent"></label><div class="btns"><button class="btn main" data-act="savemock">儲存</button><button class="btn" data-act="testmail">測試寄送</button></div></div>`,
+  notifications: () => head('通知設定', '第一階段只支援 Email。') + `<div class="panel"><div class="grid2"><label class="field"><span>SMTP 主機</span><input value="smtp.gmail.com"></label><label class="field"><span>連接埠</span><input value="587" inputmode="numeric"></label><label class="field"><span>帳號</span><input value="demo@example.com"></label><label class="field"><span>密碼</span><input type="password" placeholder="已設定，留空代表不變更"><small>Gmail 請使用「應用程式密碼」，不是登入密碼。展示版請勿輸入真實密碼。</small></label></div><label class="field"><span>寄件人名稱</span><input value="InsightAgent"></label><div class="btns"><button class="btn main" data-act="savemock">儲存</button><button class="btn" data-act="testmail">測試寄送</button></div></div>`,
   users: id => id ? userPage(id) : userList(),
   settings: () => head('系統設定') + `<div class="panel"><div class="grid2"><label class="field"><span>原始資料保留天數</span><input type="number" value="30" min="1"></label><label class="field"><span>執行步驟保留天數</span><input type="number" value="90" min="1"></label></div><label class="field"><span>顯示時區</span><select><option>Asia/Taipei</option></select></label><p class="small muted" style="margin-bottom:16px">YouTube 統計數據最多保留 30 天，不能延長。</p><button class="btn main" data-act="savemock">儲存</button></div>`,
 };
@@ -83,7 +83,7 @@ function reportRows() {
 }
 function sourceRows() {
   const q = ($('[data-in=sq]')?.value || '').toLowerCase(), g = $('[data-ch=sgroup]')?.value;
-  return table([['來源'], ['類型'], ['更新頻率'], ['每次筆數', 1], ['最後成功'], ['狀態']], SOURCES.filter(s => (!q || (s.name + s.url).toLowerCase().includes(q)) && (!g || s.group === g)).map(s => [`<a href="#/sources/${s.id}"><b>${esc(s.name)}</b></a> ${s.flag ? `<span class="badge yellow">${s.flag}</span>` : ''}<div class="url">${esc(s.url)}</div>`, s.type, s.freq, s.limit, s.last, health(s)]));
+  return table([['來源'], ['類型'], ['更新頻率'], ['每次筆數', 1], ['最後成功'], ['狀態']], SOURCES.filter(s => (!q || (s.name + sourceDesc(s)).toLowerCase().includes(q)) && (!g || s.group === g)).map(s => [`<a href="#/sources/${s.id}"><b>${esc(s.name)}</b></a> ${s.flag ? `<span class="badge yellow">${s.flag}</span>` : ''}<div class="url">${esc(sourceDesc(s))}</div>`, s.type, s.freq, s.limit, s.last, health(s)]));
 }
 const SECT = [['news', '二、AI 新聞'], ['github', '三、GitHub 前十大熱門專案'], ['paper', '四、最新研究論文'], ['media', '五、YouTube 與 Podcast']];
 const pos = i => i.rank ?? i.chart, sorted = k => REPORT_ITEMS.filter(i => i.section === k).sort((a, b) => k === 'github' || k === 'media' ? (pos(a) ?? 0) - (pos(b) ?? 0) : (total(b) ?? -1) - (total(a) ?? -1));
@@ -95,7 +95,7 @@ function reportPage(id) {
   const r = find(REPORTS, id); if (!r) return missing();
   if (!r.full) return head(r.title, `${r.date}　${esc(agentName(r.agent))}`) + `<div class="panel empty">展示版只提供最新一份報告的完整內容。<br><br><a class="btn main" href="#/reports/r1">閱讀 12/22 的報告</a></div>`;
   return head(r.title, `${r.date}　蒐集 214 筆，去重後 187 筆，收錄 ${r.count} 筆　<a href="#/runs/${r.run}">執行 #${r.run}</a>`, '<button class="btn" data-act="copymd">複製報告</button><button class="btn" data-act="dlmd">下載 Markdown</button><button class="btn" data-act="dljson">下載 JSON</button>') +
-    `<div class="report"><nav class="toc" aria-label="報告目錄">${[['high', '一、今日重點'], ...SECT, ['trend', '六、趨勢分析']].map(s => `<button data-act="jump" data-id="sec-${s[0]}">${s[1]}</button>`).join('')}</nav><article class="paper"><div class="alert"><span>Anthropic News 來源異常，本報告的新聞可能不完整。</span></div>
+    `<div class="report"><nav class="toc" aria-label="報告目錄">${[['high', '一、今日重點'], ...SECT, ['trend', '六、趨勢分析']].map(s => `<button data-act="jump" data-id="sec-${s[0]}">${s[1]}</button>`).join('')}</nav><article class="paper"><div class="alert"><span>示範產業網站來源異常，本報告的新聞可能不完整。</span></div>
     <section id="sec-high" style="margin-top:0"><h2>一、今日重點</h2><ol class="high">${HIGHLIGHTS.map(h => `<li>${h[0]}<br><span class="small muted">依據</span>${refs(h[1])}</li>`).join('')}</ol></section>
     ${SECT.map(s => `<section id="sec-${s[0]}"><h2>${s[1]}</h2>${sectionBody(s[0])}</section>`).join('')}
     <section id="sec-trend"><h2>六、趨勢分析</h2><div class="entry"><dl>${TRENDS.map(t => `<dt>${t[0]}</dt><dd>${t[1]}${refs(t[2])}</dd>`).join('')}</dl></div></section><p class="small muted">本報告由 AI 產生，請以原始來源為準。展示內容皆為虛構。</p></article></div>`;
@@ -103,7 +103,7 @@ function reportPage(id) {
 const entry = i => { const t = total(i); return `<div class="entry" id="${i.id}"><div class="entry-top"><h3>${i.updated ? '<span class="badge blue">更新</span> ' : ''}${i.rank ? i.rank + '. ' : ''}${esc(i.title)}</h3>${ring(t)}</div><p>${esc(i.summary)}</p>${i.fields.length ? `<dl>${i.fields.map(f => `<dt>${f[0]}</dt><dd>${f[1] ? esc(f[1]) : '<span class="muted">資料未提供</span>'}</dd>`).join('')}</dl>` : ''}${i.marketing ? `<div class="angle"><b>${ico('idea')}行銷切入點</b>${esc(i.marketing)}</div>` : ''}<p class="small muted">${esc(i.source)}・${i.date}${i.stars ? `・${n(i.stars)} Stars（近 7 天 +${n(i.gain)}）` : ''}${i.chart ? `・${i.genre}類，台灣總榜第 ${i.chart} 名` : ''}${i.more ? `・其他報導 ${i.more} 篇` : ''}${i.basis ? `・${i.basis}` : ''}・原文連結（展示版不提供）</p>${i.scores ? `<details><summary>評分明細</summary><div class="scores">${Object.entries(i.scores).map(([k, v]) => `<div><span>${WEIGHTS[k][0]}</span><span class="bar"><i style="width:${v}%"></i></span><span>${v}・${WEIGHTS[k][1]}%</span></div>`).join('')}</div></details>` : ''}</div>`; };
 
 function markdown() {
-  const L = ['# 每日 AI 情報摘要｜2026-12-22', '', '> 靜態展示，內容皆為虛構。', '> Anthropic News 來源異常，資料可能不完整。', '', '## 一、今日重點', '', ...HIGHLIGHTS.map((h, i) => `${i + 1}. ${h[0]}`)];
+  const L = ['# 每日 AI 情報摘要｜2026-12-22', '', '> 靜態展示，內容皆為虛構。', '> 示範產業網站來源異常，資料可能不完整。', '', '## 一、今日重點', '', ...HIGHLIGHTS.map((h, i) => `${i + 1}. ${h[0]}`)];
   SECT.forEach(s => { L.push('', '## ' + s[1]); sorted(s[0]).forEach(i => { L.push('', `### ${i.updated ? '[更新] ' : ''}${i.rank ? i.rank + '. ' : ''}${i.title}`, '', i.summary, '', ...(total(i) == null ? [] : [`- 重要性：${total(i)}`]), ...i.fields.map(f => `- ${f[0]}：${f[1] || '資料未提供'}`), ...(i.marketing ? [`- 行銷切入點：${i.marketing}`] : []), ...(i.stars ? [`- Stars：${i.stars}（近 7 天 +${i.gain}）`] : []), ...(i.chart ? [`- 熱門榜：${i.genre}類，台灣總榜第 ${i.chart} 名`] : []), ...(i.basis ? [`- 分析依據：${i.basis}`] : []), `- 來源：${i.source}（${i.date}）`); }); });
   return L.concat('', '## 六、趨勢分析', '', TRENDS.map(t => `- ${t[0]}：${t[1]}`), '', '本報告由 AI 產生，請以原始來源為準。').join('\n');
 }
@@ -149,21 +149,50 @@ function agentPage(id) {
   const ro = role !== 'admin';
   return head(id === 'new' ? '新增 Agent' : draft.name, id === 'new' ? '先填基本資料與來源，其他可使用預設值。' : esc(draft.desc), ro ? '' : (id === 'new' ? '' : `<button class="btn" data-act="test" data-id="${id}">測試執行</button>`) + '<button class="btn main" data-act="saveagent">儲存</button>') + `<div class="panel"><div class="tabs" role="tablist">${Object.entries(T).map(([k, v]) => `<button role="tab" aria-selected="${tab === k}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</div><fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0;min-width:0">${body}</fieldset></div>`;
 }
-function sourcePage(id) {
-  const s = id === 'new' ? { id, name: '', type: 'RSS', url: '', freq: '每 2 小時', limit: 20, health: 'new' } : find(SOURCES, id); if (!s) return missing();
-  if (role !== 'admin') return head(s.name || '資料來源', s.url) + `<div class="panel">${health(s)}　最後成功 ${s.last || '—'}${s.error ? `<p>${esc(s.error)}</p>` : ''}</div>`;
-  return head(id === 'new' ? '新增來源' : s.name, id === 'new' ? '儲存前先測試，確認取得的內容正確。' : `${health(s)}　最後成功 ${s.last}`, (id === 'new' ? '' : `<button class="btn danger" data-act="delsrc" data-id="${id}">刪除</button><button class="btn" data-act="togglesrc" data-id="${id}">${s.health === 'off' ? '啟用' : '停用'}</button>`)) + (s.error ? `<div class="alert red"><span>${esc(s.error)}</span></div>` : '') + (s.flag ? `<div class="alert"><span>此來源的使用條款尚待確認。</span></div>` : '') +
-    `<div class="panel">${fld('名稱', `<input id="sname" value="${esc(s.name)}">`)}<div class="grid2 many">${fld('類型', `<select id="stype" data-ch="stype">${[...Object.keys(TYPES), BROWSER].map(t => `<option value="${t}" ${t === s.type ? 'selected' : ''}>${t}${t === BROWSER ? '（MVP 後提供）' : ''}</option>`).join('')}</select>`)}${fld('更新頻率', `<select id="sfreq">${['每 2 小時', '每 6 小時', '每 12 小時', '每日'].map(t => `<option ${t === s.freq ? 'selected' : ''}>${t}</option>`).join('')}</select>`)}${fld('每次抓取筆數', `<input id="slimit" type="number" min="1" max="100" value="${s.limit}">`, '1 至 100。報告收錄幾筆在 Agent 設定。')}</div>${fld('網址', `<input id="surl" type="url" value="${esc(s.url)}" placeholder="https://">`, '試試輸入 http://localhost 或 http://192.168.1.1，可看到內網封鎖提示。')}<div id="sextra">${sourceExtra(s.type, s)}</div>${fld('關鍵字', '<input placeholder="以逗號分隔，留空代表全部">')}<div class="btns"><button class="btn" data-act="testsrc" data-id="${id}">測試來源</button><button class="btn main" data-act="savesrc" data-id="${id}">儲存</button></div></div><div id="stest" aria-live="polite"></div>`;
-}
 const BROWSER = '瀏覽器擷取', TYPES = { RSS: '新聞', Atom: '新聞', 'REST API': '新聞', '靜態 HTML': '新聞', GitHub: 'GitHub', arXiv: '論文', YouTube: '影音', Podcast: '影音' };
 const RANKS = { growth: '近 7 天 Star 增長', search: 'Star 總數（GitHub 搜尋）', trending: 'GitHub Trending（條款待確認）' };
+const CATS = { 'cs.AI': '人工智慧', 'cs.CL': '語言處理', 'cs.LG': '機器學習', 'cs.CV': '電腦視覺', 'cs.IR': '資訊檢索', 'cs.RO': '機器人' };
+const NO_URL = ['GitHub', 'arXiv', 'YouTube', 'Podcast'];
+const sourceDesc = s => ({
+  GitHub: () => `${RANKS[s.rankBy]}${s.topics.length ? '・主題 ' + s.topics.join('、') : ''}`, arXiv: () => `領域 ${s.cats.join('、')}`,
+  YouTube: () => s.ytMode === 'channel' ? `追蹤 ${s.channels.length} 個頻道` : `搜尋「${s.keywords}」，依${s.order}`, Podcast: () => s.podMode === 'chart' ? `台灣熱門榜：${s.genres.join('、')}` : `追蹤 ${s.shows.length} 個節目`,
+}[s.type] || (() => s.url))();
+const sinp = (k, x = '') => `<input data-s="${k}" value="${esc(sd[k])}" ${x}>`;
+const ssel = (k, o) => `<select data-s="${k}">${o.map(v => { const [a, b] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(a)}" ${a === sd[k] ? 'selected' : ''}>${esc(b)}</option>`; }).join('')}</select>`;
+const modes = (k, o) => `<div class="tabs" role="group">${o.map(([v, t]) => `<button type="button" aria-pressed="${sd[k] === v}" aria-selected="${sd[k] === v}" data-act="smode" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+const checks = (k, o) => `<div class="btns">${o.map(([v, t]) => `<label class="check"><input type="checkbox" data-sc="${k}" value="${v}" ${sd[k].includes(v) ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+const chips = (k, empty) => sd[k].length ? `<ul class="chips">${sd[k].map((v, i) => `<li>${esc(v)}<button type="button" data-act="delchip" data-k="${k}" data-i="${i}" aria-label="移除 ${esc(v)}">✕</button></li>`).join('')}</ul>` : `<p class="small muted">${empty}</p>`;
+const adder = (k, label, ph, hint, empty) => `<div class="field"><label for="add-${k}">${label}</label><div class="addrow"><input id="add-${k}" data-add="${k}" placeholder="${ph}"><button type="button" class="btn" data-act="addchip" data-k="${k}">加入</button></div><small>${hint}</small>${chips(k, empty)}</div>`;
 /* 依來源類型顯示專屬欄位。 */
-function sourceExtra(type, s = {}) {
-  if (type === 'GitHub') return fld('排行方式', `<select id="srank">${Object.entries(RANKS).map(([k, v]) => `<option value="${k}" ${k === (s.rankBy || 'growth') ? 'selected' : ''} ${k === 'trending' ? 'disabled' : ''}>${v}</option>`).join('')}</select>`, '增長榜只涵蓋本系統追蹤的專案。累積未滿 7 天時，先以 Star 總數排序。');
-  if (type === 'Podcast') return `<div class="field"><span>熱門榜保留的分類</span><div class="btns">${['科技', '商業', '教育', '新聞'].map(g => `<label class="check"><input type="checkbox" name="genre" value="${g}" ${(s.genres || ['科技', '商業']).includes(g) ? 'checked' : ''}><span>${g}</span></label>`).join('')}</div><small>台灣榜不分類別，因此先取前 100 名再篩選。只追蹤單一節目 RSS 時不套用。</small></div>`;
-  if (type === '靜態 HTML') return `<div class="grid2">${fld('列表位置', '<input placeholder="例如：article.post">', 'CSS 選擇器')}${fld('標題位置', '<input placeholder="例如：h2 a">', 'CSS 選擇器')}</div>`;
-  if (type === BROWSER) return `<div class="alert"><span><b>MVP 後提供，目前只展示設定方式，不能儲存。</b><br>沒有 API 與 RSS，而且靜態 HTML 也取不到內容時才使用。只瀏覽和擷取公開網頁，不登入、不填表、不發文。</span></div><div class="grid2 many">${fld('等待內容出現', '<input placeholder="例如：.news-list">', 'CSS 選擇器')}${fld('載入更多內容', '<select><option>向下捲動</option><option>點「載入更多」</option><option>換到下一頁</option><option>不需要</option></select>')}${fld('最多載入次數', '<input type="number" value="3" min="1" max="5">')}</div>`;
-  return '';
+function sourceExtra() {
+  const kw = (h = '') => fld('關鍵字', sinp('keywords', 'placeholder="以逗號分隔，留空代表不限"'), h);
+  return ({
+    GitHub: () => `<div class="grid2">${fld('排行方式', `<select data-s="rankBy">${Object.entries(RANKS).map(([k, v]) => `<option value="${k}" ${k === sd.rankBy ? 'selected' : ''} ${k === 'trending' && sd.rankBy !== k ? 'disabled' : ''}>${v}</option>`).join('')}</select>`, '增長榜只涵蓋本系統追蹤的專案。累積未滿 7 天時，先以 Star 總數排序。')}${fld('程式語言', ssel('lang', ['不限', 'TypeScript', 'Python', 'Go', 'Rust', 'Java']))}</div>` + adder('topics', '主題', '例如：ai-agents', '使用 GitHub 的 Topic 名稱，符合任一主題即納入。', '尚未加入主題。') + kw('比對專案名稱與說明。'),
+    arXiv: () => `<div class="field"><span>研究領域</span>${checks('cats', Object.entries(CATS).map(([k, v]) => [k, `${k} ${v}`]))}</div><div class="grid2">${kw('比對標題與摘要。')}${fld('作者', sinp('authors', 'placeholder="以逗號分隔，留空代表不限"'))}</div>`,
+    YouTube: () => modes('ytMode', [['channel', '追蹤頻道'], ['search', '關鍵字搜尋']]) + (sd.ytMode === 'channel' ? adder('channels', '頻道', '頻道網址或 @名稱', '可加入多個頻道，依發布時間取得最新影片。', '尚未加入頻道。') : `<div class="grid2">${kw('YouTube 限制每日 100 次搜尋，系統最多使用 80 次。')}${fld('排序', ssel('order', ['發布時間', '觀看次數']))}</div>`),
+    Podcast: () => modes('podMode', [['follow', '追蹤節目'], ['chart', '台灣熱門榜']]) + (sd.podMode === 'follow' ? `<div class="field"><label for="podq">搜尋節目</label><div class="addrow"><input id="podq" placeholder="輸入節目名稱，例如：示範"><button type="button" class="btn" data-act="podsearch">搜尋</button></div><small>展示版只能搜尋到虛構節目。</small><div id="podres" aria-live="polite"></div></div><div class="field"><span>追蹤中的節目</span>${chips('shows', '尚未加入節目。')}</div>` : `<div class="field"><span>保留的分類</span>${checks('genres', ['科技', '商業', '教育', '新聞'].map(g => [g, g]))}<small>熱門榜不分類別，因此先取前 100 名再篩選，並保留總榜名次。</small></div>`),
+    '靜態 HTML': () => `<div class="grid2">${fld('列表位置', '<input placeholder="例如：article.post">', 'CSS 選擇器')}${fld('標題位置', '<input placeholder="例如：h2 a">', 'CSS 選擇器')}</div>` + kw(),
+    [BROWSER]: () => `<div class="alert"><span><b>MVP 後提供，目前只展示設定方式，不能儲存。</b><br>沒有 API 與 RSS，而且靜態 HTML 也取不到內容時才使用。只瀏覽和擷取公開網頁，不登入、不填表、不發文。</span></div><div class="grid2 many">${fld('等待內容出現', '<input placeholder="例如：.news-list">', 'CSS 選擇器')}${fld('載入更多內容', '<select><option>向下捲動</option><option>點「載入更多」</option><option>換到下一頁</option><option>不需要</option></select>')}${fld('最多載入次數', '<input type="number" value="3" min="1" max="5">')}</div>`,
+  }[sd.type] || kw)();
+}
+function sourcePage(id) {
+  const o = find(SOURCES, id); if (id !== 'new' && !o) return missing();
+  if (role !== 'admin') return id === 'new' ? missing() : head(o.name, esc(sourceDesc(o))) + `<div class="panel">${health(o)}　最後成功 ${o.last || '—'}${o.error ? `<p>${esc(o.error)}</p>` : ''}</div>`;
+  if (!sd || sd.id !== id) sd = structuredClone(o || { ...SOURCE_DEFAULTS, id, name: '', type: 'RSS', url: '', freq: '每 2 小時', limit: 20, health: 'new', keywords: '', error: '', flag: '', last: '—' });
+  return head(id === 'new' ? '新增來源' : o.name, id === 'new' ? '儲存前先測試，確認取得的內容正確。' : `${health(o)}　最後成功 ${o.last}`, id === 'new' ? '' : `<button class="btn danger" data-act="delsrc" data-id="${id}">刪除</button><button class="btn" data-act="togglesrc" data-id="${id}">${o.health === 'off' ? '啟用' : '停用'}</button>`) + (sd.error ? `<div class="alert red"><span>${esc(sd.error)}</span></div>` : '') + (sd.flag ? '<div class="alert"><span>此來源的使用條款尚待確認，預設停用或需標示。</span></div>' : '') +
+    `<div class="panel">${fld('名稱', sinp('name', 'id="sname"'))}<div class="grid2 many">${fld('類型', `<select id="stype" data-ch="stype">${[...Object.keys(TYPES), BROWSER].map(t => `<option value="${t}" ${t === sd.type ? 'selected' : ''}>${t}${t === BROWSER ? '（MVP 後提供）' : ''}</option>`).join('')}</select>`)}${fld('更新頻率', ssel('freq', ['每 2 小時', '每 6 小時', '每 12 小時', '每日']))}${fld('每次抓取筆數', sinp('limit', 'id="slimit" type="number" min="1" max="100"'), '1 至 100。報告收錄幾筆在 Agent 設定。')}</div>${NO_URL.includes(sd.type) ? '' : fld('網址', sinp('url', 'id="surl" type="url" placeholder="https://"'), '試試輸入 http://localhost 或 http://192.168.1.1，可看到內網封鎖提示。')}<div id="sextra">${sourceExtra()}</div><div class="btns"><button class="btn" data-act="testsrc">測試來源</button><button class="btn main" data-act="savesrc">儲存</button></div></div><div id="stest" aria-live="polite"></div>`;
+}
+const sourceError = () => ({
+  arXiv: () => !sd.cats.length && '請至少選擇一個研究領域。', GitHub: () => !sd.topics.length && !sd.keywords.trim() && '請至少加入一個主題或關鍵字。',
+  YouTube: () => sd.ytMode === 'channel' ? !sd.channels.length && '請至少加入一個頻道。' : !sd.keywords.trim() && '請輸入搜尋關鍵字。',
+  Podcast: () => sd.podMode === 'follow' ? !sd.shows.length && '請至少加入一個節目。' : !sd.genres.length && '請至少保留一個 Podcast 分類。',
+}[sd.type] || (() => urlError(sd.url)))() || '';
+function addChip(k, raw) {
+  let v = raw.trim(); if (!v) return toast('請先輸入內容。');
+  if (k === 'channels') { const m = v.match(/^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/(@[^/?#\s]+|channel\/UC[\w-]+)/i); v = m ? m[1] : v; if (!/^@[^\s/@]{3,}$/.test(v) && !/^channel\/UC[\w-]{22}$/.test(v)) return toast('請輸入 YouTube 頻道網址，或以 @ 開頭的名稱。'); }
+  if (k === 'topics') { v = v.toLowerCase(); if (!/^[a-z0-9][a-z0-9-]{0,49}$/.test(v)) return toast('主題只能使用英文、數字與連字號。'); }
+  if (sd[k].some(x => x.toLowerCase() === v.toLowerCase())) return toast('已經加入過了。');
+  sd[k].push(v); $('#sextra').innerHTML = sourceExtra(); $('#add-' + k)?.focus();
 }
 const modelSel = k => { const o = [...new Set([draft[k], ...PROVIDERS.filter(p => p.active).flatMap(p => p.models.map(m => m[0]))])]; return `<select data-f="${k}">${o.map(m => `<option ${m === draft[k] ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`; };
 
@@ -211,6 +240,7 @@ function render(keep) {
   const [p = '', id] = location.hash.replace(/^#\/?/, '').split('/'), denied = NAV[2][1].some(x => x[0] === p) && role !== 'admin';
   if (p !== 'agents' || !id) draft = null;
   if (p !== 'providers' || !id) pd = null;
+  if (p !== 'sources' || !id) sd = null;
   const open = $('#side').classList.contains('open') && keep; side(p); $('#side').classList.toggle('open', !!open); $('#tip').hidden = true;
   $('#main').innerHTML = denied ? head('沒有權限') + '<div class="panel empty">這個頁面只有管理員可以使用。</div>' : pages[p] ? pages[p](id) : missing();
   fitChart();
@@ -261,19 +291,30 @@ const act = {
     if (draft.id === 'new') { AGENTS.push({ ...draft, id: 'a' + Date.now() }); toast('已新增 Agent，預設為停用'); } else { Object.assign(find(AGENTS, draft.id), draft); toast('已儲存'); } location.hash = '#/agents';
   },
   delsrc: b => { const s = find(SOURCES, b.dataset.id), used = AGENTS.filter(a => a.sources.includes(s.id)); confirmBox(`刪除「${s.name}」？`, `${used.length ? `${used.map(a => a.name).join('、')}將不再使用此來源。` : '目前沒有 Agent 使用此來源。'}過去的報告會保留。`, '刪除來源', () => { SOURCES.splice(SOURCES.indexOf(s), 1); used.forEach(a => { a.sources = a.sources.filter(x => x !== s.id); }); toast('已刪除來源'); location.hash = '#/sources'; }, true); },
-  testsrc: () => { const e = urlError($('#surl').value); $('#stest').innerHTML = e ? `<div class="alert red"><span>${e}</span></div>` : `<div class="panel"><h2>測試結果</h2><p class="muted small" style="margin-bottom:8px">模擬結果，沒有連線到此網址。正式版會顯示前 5 筆實際資料。</p>${table([['標題'], ['發布時間'], ['摘要']], [1, 2, 3, 4, 5].slice(0, Math.max(1, +$('#slimit').value || 1)).map(i => [`示範資料標題 ${i}`, i === 4 ? '<span class="badge yellow">沒有日期</span>' : `12/2${i > 2 ? 1 : 2} 0${9 - i}:00`, `${80 + i * 23} 字`]))}</div>`; $('#stest').scrollIntoView({ block: 'nearest' }); },
-  savesrc: b => { const name = $('#sname').value.trim(), url = $('#surl').value, limit = +$('#slimit').value, type = $('#stype').value, genres = $$('[name=genre]:checked').map(x => x.value), e = type === BROWSER ? '瀏覽器擷取在 MVP 後提供，目前不能儲存。' : !name ? '請填寫名稱。' : !Number.isInteger(limit) || limit < 1 || limit > 100 ? '每次抓取筆數必須是 1 至 100 的整數。' : type === 'Podcast' && !genres.length ? '請至少保留一個 Podcast 分類。' : urlError(url); if (e) return toast(e); const v = { name, url, type, group: TYPES[type], limit, freq: $('#sfreq').value, ...(type === 'GitHub' ? { rankBy: $('#srank').value } : {}), ...(type === 'Podcast' ? { genres } : {}) }; if (b.dataset.id === 'new') SOURCES.push({ id: 's' + Date.now(), health: 'new', last: '—', error: '', flag: '', ...v }); else Object.assign(find(SOURCES, b.dataset.id), v); toast('已儲存來源'); location.hash = '#/sources'; },
-  togglesrc: b => { const s = find(SOURCES, b.dataset.id), on = s.health === 'off', go = () => { s.health = on ? 'new' : 'off'; s.error = ''; toast(on ? '已啟用' : '已停用'); render(true); }, used = AGENTS.filter(a => a.sources.includes(s.id)).length; on ? (s.flag ? confirmBox('啟用條款待確認的來源？', '建議先由法務確認公司用途是否允許。正式版會記錄啟用者。', '仍要啟用', go) : go()) : confirmBox(`停用「${s.name}」？`, `目前有 ${used} 個 Agent 使用此來源，停用後不再取得新資料。`, '停用', go, true); },
+  smode: b => { sd[b.dataset.k] = b.dataset.v; $('#sextra').innerHTML = sourceExtra(); $(`[data-act=smode][data-v=${b.dataset.v}]`).focus(); },
+  addchip: b => addChip(b.dataset.k, $('#add-' + b.dataset.k).value),
+  delchip: b => { sd[b.dataset.k].splice(+b.dataset.i, 1); $('#sextra').innerHTML = sourceExtra(); },
+  podsearch: () => { const q = $('#podq').value.trim().toLowerCase(), l = q ? PODCASTS.filter(p => p[0].toLowerCase().includes(q)) : []; $('#podres').innerHTML = !q ? '<p class="small muted">請先輸入節目名稱。</p>' : l.length ? `<ul class="list">${l.map(p => `<li><span>${p[0]} <span class="muted small">${p[1]}</span></span>${sd.shows.includes(p[0]) ? '<span class="muted small">已追蹤</span>' : `<button type="button" class="btn sm" data-act="addshow" data-v="${p[0]}">加入追蹤</button>`}</li>`).join('')}</ul>` : '<p class="small muted">找不到節目，請換個名稱。</p>'; },
+  addshow: b => { const q = $('#podq').value; sd.shows.push(b.dataset.v); $('#sextra').innerHTML = sourceExtra(); $('#podq').value = q; act.podsearch(); toast(`已加入「${b.dataset.v}」，儲存後生效`); },
+  testsrc: () => { const e = sd.type === BROWSER ? '瀏覽器擷取在 MVP 後提供，目前不能測試。' : sourceError(); $('#stest').innerHTML = e ? `<div class="alert red"><span>${esc(e)}</span></div>` : `<div class="panel"><h2>測試結果</h2><p class="muted small" style="margin-bottom:8px">模擬結果，沒有連線到任何網站。正式版會顯示前 5 筆實際資料。</p>${table([['標題'], ['發布時間'], ['摘要']], [1, 2, 3, 4, 5].slice(0, Math.max(1, +sd.limit || 1)).map(i => [`示範資料標題 ${i}`, i === 4 ? '<span class="badge yellow">沒有日期</span>' : `12/2${i > 2 ? 1 : 2} 0${9 - i}:00`, `${80 + i * 23} 字`]))}</div>`; $('#stest').scrollIntoView({ block: 'nearest' }); },
+  savesrc: () => {
+    const limit = +sd.limit, e = sd.type === BROWSER ? '瀏覽器擷取在 MVP 後提供，目前不能儲存。' : !sd.name.trim() ? '請填寫名稱。' : !Number.isInteger(limit) || limit < 1 || limit > 100 ? '每次抓取筆數必須是 1 至 100 的整數。' : sourceError(); if (e) return toast(e);
+    const v = { ...sd, name: sd.name.trim(), limit, group: TYPES[sd.type] }; if (NO_URL.includes(v.type)) v.url = '';
+    if (v.id === 'new') SOURCES.push({ ...v, id: 's' + Date.now() }); else Object.assign(find(SOURCES, v.id), v); toast('已儲存來源'); location.hash = '#/sources';
+  },
+  togglesrc: b => { const s = find(SOURCES, b.dataset.id), on = s.health === 'off', go = () => { s.health = on ? 'new' : 'off'; s.error = ''; sd = null; toast(on ? '已啟用' : '已停用'); render(true); }, used = AGENTS.filter(a => a.sources.includes(s.id)).length; on ? (s.flag ? confirmBox('啟用條款待確認的來源？', '建議先由法務確認公司用途是否允許。正式版會記錄啟用者。', '仍要啟用', go) : go()) : confirmBox(`停用「${s.name}」？`, `目前有 ${used} 個 Agent 使用此來源，停用後不再取得新資料。`, '停用', go, true); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { if (b.tagName === 'A') e.preventDefault(); act[b.dataset.act](b); } });
-document.addEventListener('change', e => { const t = e.target, k = t.dataset.ch; if (k === 'role') { role = t.value; render(); } if (k === 'days') { chartDays = +t.value; $('#chart').innerHTML = chart(); } if (k === 'rstatus') { runFilter = t.value; render(true); } if (k === 'ragent' || k === 'rdate') $('#rlist').innerHTML = reportRows(); if (k === 'stype') { $('#sextra').innerHTML = sourceExtra(t.value); $('#stest').innerHTML = ''; } if (k === 'sgroup') $('#slist').innerHTML = sourceRows(); });
+document.addEventListener('change', e => { const t = e.target, k = t.dataset.ch; if (k === 'role') { role = t.value; render(); } if (k === 'days') { chartDays = +t.value; $('#chart').innerHTML = chart(); } if (k === 'rstatus') { runFilter = t.value; render(true); } if (k === 'ragent' || k === 'rdate') $('#rlist').innerHTML = reportRows(); if (k === 'stype') { sd.type = t.value; render(true); $('#stype').focus(); } if (k === 'sgroup') $('#slist').innerHTML = sourceRows(); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset; if (d.in === 'rq') $('#rlist').innerHTML = reportRows(); if (d.in === 'sq') $('#slist').innerHTML = sourceRows();
   if (pd) { if (d.p) pd[d.p] = t.type === 'checkbox' ? t.checked : t.value; if (d.m) pd.models[+d.i][d.m] = t.value; if (d.p === 'url' || d.p === 'key') { pd.caps = {}; pd.tested = ''; $('#ptest').innerHTML = capsView(); } }
+  if (sd) { if (d.s) sd[d.s] = t.value; if (d.sc) sd[d.sc] = t.checked ? [...sd[d.sc], t.value] : sd[d.sc].filter(x => x !== t.value); }
   if (!draft) return; if (d.f) draft[d.f] = t.type === 'checkbox' ? t.checked : t.type === 'number' ? +t.value : t.value; if (d.src) draft.sources = t.checked ? [...draft.sources, d.src] : draft.sources.filter(x => x !== d.src);
   if (d.cap) draft.caps[d.cap] = +t.value;
   if (d.w) { draft.weights[d.w] = +t.value; const s = Object.values(draft.weights).reduce((a, b) => a + b, 0); $('#wsum').textContent = `合計 ${s}，${s === 100 ? '正確' : '必須為 100'}`; }
 });
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; if (e.target.dataset?.add) addChip(e.target.dataset.add, e.target.value); if (e.target.id === 'podq') act.podsearch(); });
 const tip = (e, x, y) => { const t = $('#tip'), h = e.target.closest?.('[data-tip]'); if (!h) return void (t.hidden = true); t.textContent = h.dataset.tip; t.hidden = false; t.style.left = Math.min(x + 12, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = Math.max(8, y - t.offsetHeight - 10) + 'px'; };
 document.addEventListener('pointermove', e => tip(e, e.clientX, e.clientY));
 document.addEventListener('focusin', e => { const r = e.target.getBoundingClientRect(); tip(e, r.left, r.top + 30); });

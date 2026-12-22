@@ -18,9 +18,17 @@ const PROVIDERS = [
     models: [['自訂模型 A', null, null]] },
 ];
 
+/* 各類型的專屬設定，全部可在網頁修改。頻道與節目皆為虛構。 */
+const SOURCE_DEFAULTS = { rankBy: 'growth', topics: [], lang: '不限', cats: ['cs.AI'], authors: '', ytMode: 'channel', channels: [], order: '發布時間', podMode: 'follow', shows: [], genres: ['科技', '商業'] };
+const SOURCE_OPTIONS = {
+  s7: { topics: ['ai-agents', 'llm', 'marketing-automation'] }, s8: { rankBy: 'trending' }, s9: { cats: ['cs.AI', 'cs.CL'] },
+  s10: { channels: ['@demo-ai-lab', '@demo-marketing-tech', '@demo-builders'] }, s11: { podMode: 'chart' },
+};
+const PODCASTS = [['示範科技節目', '科技'], ['示範商業節目', '商業'], ['示範行銷節目', '商業'], ['示範 AI 週報', '科技'], ['示範創業對談', '商業']];
+
 const SOURCES = [
   ['OpenAI News', 'RSS', '新聞', 'https://openai.com/news/rss.xml', '每 2 小時', 20, 'ok', '08:00'],
-  ['Anthropic News', '靜態 HTML', '新聞', 'https://www.anthropic.com/news', '每 2 小時', 20, 'bad', '昨天 22:00', '取得網頁成功，但解析到 0 筆。網站版面可能已改變，請檢查解析設定。'],
+  ['Anthropic News', '靜態 HTML', '新聞', 'https://www.anthropic.com/news', '每 2 小時', 20, 'off', '—', '', '條款待確認'],
   ['Google AI Blog', 'RSS', '新聞', 'https://blog.google/innovation-and-ai/technology/ai/rss/', '每 2 小時', 20, 'ok', '08:00'],
   ['Hugging Face Blog', 'RSS', '新聞', 'https://huggingface.co/blog/feed.xml', '每 2 小時', 20, 'ok', '08:00'],
   ['TechCrunch AI', 'RSS', '新聞', 'https://techcrunch.com/category/artificial-intelligence/feed/', '每 2 小時', 20, 'ok', '08:00', '', '條款待確認'],
@@ -30,7 +38,8 @@ const SOURCES = [
   ['arXiv：cs.AI、cs.CL', 'arXiv', '論文', 'https://export.arxiv.org/api/query', '每 12 小時', 50, 'ok', '06:00'],
   ['YouTube 追蹤頻道', 'YouTube', '影音', 'https://www.youtube.com/feeds/videos.xml', '每 6 小時', 15, 'ok', '06:00'],
   ['熱門 Podcast：台灣節目榜', 'Podcast', '影音', 'https://rss.marketingtools.apple.com/api/v2/tw/podcasts/top/100/podcasts.json', '每日', 100, 'ok', '06:00'],
-].map((s, i) => ({ id: 's' + (i + 1), name: s[0], type: s[1], group: s[2], url: s[3], freq: s[4], limit: s[5], health: s[6], last: s[7], error: s[8] || '', flag: s[9] || '', rankBy: 'growth', genres: ['科技', '商業'] }));
+  ['示範產業網站', '靜態 HTML', '新聞', 'https://news.example.com/ai', '每 2 小時', 20, 'bad', '昨天 22:00', '取得網頁成功，但解析到 0 筆。網站版面可能已改變，請檢查解析設定。'],
+].map((s, i) => ({ id: 's' + (i + 1), name: s[0], type: s[1], group: s[2], url: s[3], freq: s[4], limit: s[5], health: s[6], last: s[7], error: s[8] || '', flag: s[9] || '', keywords: '', ...SOURCE_DEFAULTS, ...(SOURCE_OPTIONS['s' + (i + 1)] || {}) }));
 
 const allSrc = SOURCES.filter(s => s.health !== 'off').map(s => s.id);
 const mkAgent = (id, name, desc, prompt, sources, schedule, next, active) => ({
@@ -42,7 +51,7 @@ const mkAgent = (id, name, desc, prompt, sources, schedule, next, active) => ({
 const AGENTS = [
   mkAgent('a1', '每日 AI 綜合情報', '彙整所有來源，提供行銷與產品團隊每日重點。', '關注生成式 AI、AI Agent、模型發布、開發工具與企業應用。\n優先選擇能用於行銷內容、客戶溝通或競品觀察的資訊。\n降低融資傳聞、人事異動與純觀點文章的分數。', allSrc, '每日 09:00', '12/23（三）09:00', true),
   mkAgent('a2', 'GitHub 熱門專案', '每週整理值得介紹的開源 AI 專案。', '找出適合製作教學文章或社群貼文的開源 AI 專案。', ['s7'], '每週一 09:30', '12/28（一）09:30', true),
-  mkAgent('a3', 'AI 新聞監測', '只追蹤新聞，適合需要午間更新的團隊。', '關注主要 AI 廠商的產品與價格變化。', ['s1', 's2', 's3', 's4', 's5', 's6'], '平日 13:00', '—', false),
+  mkAgent('a3', 'AI 新聞監測', '只追蹤新聞，適合需要午間更新的團隊。', '關注主要 AI 廠商的產品與價格變化。', ['s1', 's3', 's4', 's5', 's6', 's12'], '平日 13:00', '—', false),
   mkAgent('a4', 'arXiv 論文研究', '每週挑選有實作價值的論文。', '優先選擇有開源程式碼與明確應用的論文。', ['s9'], '每週一 10:00', '—', false),
 ];
 
@@ -128,7 +137,7 @@ const DAYS = Array.from({ length: 30 }, (_, i) => {
 
 const day = n => DAYS[DAYS.length - 1 - n];
 const RUNS = [
-  { no: 1042, agent: 'a1', status: 'PARTIAL_SUCCESS', trigger: '排程', start: '12/22 09:00', dur: '3 分 12 秒', collected: 214, dedup: 187, scored: 183, kept: 20, calls: 15, use: { ...day(0).daily }, report: 'r1', error: 'Anthropic News 解析到 0 筆，本次報告未包含此來源。' },
+  { no: 1042, agent: 'a1', status: 'PARTIAL_SUCCESS', trigger: '排程', start: '12/22 09:00', dur: '3 分 12 秒', collected: 214, dedup: 187, scored: 183, kept: 20, calls: 15, use: { ...day(0).daily }, report: 'r1', error: '示範產業網站解析到 0 筆，本次報告未包含此來源。' },
   { no: 1041, agent: 'a2', status: 'COMPLETED', trigger: '排程', start: '12/21 09:30', dur: '41 秒', collected: 10, dedup: 10, scored: 10, kept: 10, calls: 4, use: day(1).weekly, report: 'r2' },
   { no: 1040, agent: 'a1', status: 'COMPLETED', trigger: '排程', start: '12/21 09:00', dur: '3 分 05 秒', collected: 221, dedup: 194, scored: 190, kept: 24, calls: 16, use: day(1).daily, report: 'r3' },
   { no: 1039, agent: 'a1', status: 'COMPLETED', trigger: '排程', start: '12/20 09:00', dur: '2 分 20 秒', collected: 143, dedup: 126, scored: 122, kept: 18, calls: 12, use: day(2).daily, report: 'r4' },

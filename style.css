@@ -83,3 +83,7 @@ h1{font-size:27px;font-weight:700}.panel,.stats,.paper{border-radius:10px}
 table.cards thead{display:none}table.cards tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}table.cards tr:last-child{border:0}table.cards td{display:flex;gap:12px;border:0;padding:3px 0;text-align:left;white-space:normal}table.cards td[data-l]::before{content:attr(data-l);color:var(--muted);font-size:13px;flex:0 0 5.5em}}
 @media(min-width:1500px){.entries{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}.checks{columns:2;column-gap:44px}.checks .check{break-inside:avoid}.grid2.many{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:no-preference){.btn,#side a{transition:background .12s}}
+
+/* ---- 來源選擇器 ---- */
+.addrow{display:flex;gap:8px}.addrow input{flex:1;min-width:0}.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:6px 0 0;padding:0}.chips li{display:flex;align-items:center;gap:4px;background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:7px;padding:3px 4px 3px 12px;overflow-wrap:anywhere}.chips button{background:none;border:0;cursor:pointer;width:28px;height:28px;border-radius:5px;color:var(--muted)}.chips button:hover{background:var(--soft);color:var(--red)}
+#sextra .btns .check{margin-right:14px}
