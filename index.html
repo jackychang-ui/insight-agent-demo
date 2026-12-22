@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>InsightAgent 靜態展示</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem('ia-theme') || 'dark'; } catch (e) { document.documentElement.dataset.theme = 'dark'; }
+</script>
+</head>
+<body>
+<a class="skip" href="#main" data-act="skip">跳到主要內容</a>
+<div class="notice">靜態展示：所有報告、數字與執行結果都是虛構的，沒有連接 AI 或任何外部服務。重新整理會還原。</div>
+<div class="shell">
+  <aside id="side"></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="dialog"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="tip" hidden></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
